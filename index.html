@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hurry</title>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hurry">
+<meta name="theme-color" content="#0f1a14">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<style>
+/* One screen: line + direction pickers, a giant tap target, the verdict for the next catchable train, then the following trains. */
+:root{
+  --bg:#0f1a14; --panel:#17261d; --fg:#eef5f0; --muted:#9db3a5; --edge:#3a5546;
+  --line:#00843D; --lineDark:#005a29;
+  --ok:#2fd27a; --hurry:#ffc23d; --run:#ff8a3d; --no:#ff5a5f;
+  --display:"Roboto Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:system-ui,-apple-system,"Roboto",sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);
+  padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+  -webkit-tap-highlight-color:transparent}
+main{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:12px;min-height:100%}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+header h1{font-family:var(--display);font-stretch:condensed;font-weight:700;font-size:1.05rem;letter-spacing:.06em;text-transform:uppercase;margin:0;color:var(--muted);min-width:0}
+header h1 b{color:var(--fg)}
+#gear{background:none;border:0;color:var(--muted);font:inherit;font-size:.95rem;padding:6px 4px;cursor:pointer;flex:none}
+.pickers{display:grid;grid-template-columns:2fr 3fr;gap:8px}
+.pickers select{width:100%;min-width:0;font:inherit;font-weight:600;font-size:1rem;padding:10px 12px;border-radius:12px;border:1px solid var(--edge);background:var(--panel);color:var(--fg);appearance:none;-webkit-appearance:none}
+.pickers select:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
+#go{appearance:none;border:0;width:100%;min-height:13vh;border-radius:20px;background:var(--line);color:#fff;
+  font-family:var(--display);font-stretch:condensed;font-weight:800;font-size:clamp(2rem,10vw,3.2rem);letter-spacing:.02em;line-height:.95;
+  box-shadow:0 6px 0 var(--lineDark),0 10px 20px rgba(0,0,0,.4);cursor:pointer;transition:transform .06s,box-shadow .06s;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+#go small{font-family:var(--body);font-weight:600;font-size:.85rem;letter-spacing:.04em;opacity:.9}
+#go:active{transform:translateY(5px);box-shadow:0 2px 0 var(--lineDark),0 4px 10px rgba(0,0,0,.4)}
+#go.busy{opacity:.85}
+#go:focus-visible{outline:4px solid var(--fg);outline-offset:4px}
+#verdict{border-radius:22px;padding:18px 18px 16px;background:var(--panel);border-left:10px solid var(--muted)}
+#verdict[data-k=ok]{border-color:var(--ok)} #verdict[data-k=hurry]{border-color:var(--hurry)}
+#verdict[data-k=run]{border-color:var(--run)} #verdict[data-k=no]{border-color:var(--no)}
+.word{font-family:var(--display);font-stretch:condensed;font-weight:800;font-size:clamp(2.6rem,13vw,4rem);line-height:1;text-transform:uppercase}
+[data-k=ok] .word{color:var(--ok)} [data-k=hurry] .word{color:var(--hurry)} [data-k=run] .word{color:var(--run)} [data-k=no] .word{color:var(--no)}
+.sub{color:var(--muted);margin-top:4px;font-size:1rem}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.stat{min-width:0}
+.stat .n{font-family:var(--display);font-stretch:condensed;font-weight:700;font-size:2.1rem;line-height:1;font-variant-numeric:tabular-nums}
+.stat .l{font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-top:2px}
+#list{display:flex;flex-direction:column;gap:6px}
+.row{display:grid;grid-template-columns:4.2rem 1fr auto;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;background:var(--panel)}
+.row .m{font-family:var(--display);font-stretch:condensed;font-weight:700;font-size:1.6rem;font-variant-numeric:tabular-nums}
+.row .h{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .h span{display:block;color:var(--muted);font-size:.8rem}
+.pill{font-weight:700;font-size:.8rem;padding:4px 9px;border-radius:99px;color:#0f1a14;letter-spacing:.03em;white-space:nowrap}
+.pill.ok{background:var(--ok)} .pill.hurry{background:var(--hurry)} .pill.run{background:var(--run)} .pill.no{background:var(--no)}
+#meta{color:var(--muted);font-size:.8rem;line-height:1.45}
+#meta a{color:var(--muted)}
+#settings{background:var(--panel);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:12px}
+#settings label{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:.95rem}
+#settings input{width:6rem;font:inherit;padding:6px 8px;border-radius:8px;border:1px solid var(--edge);background:var(--bg);color:var(--fg)}
+#settings button{font:inherit;font-weight:600;padding:10px 14px;border-radius:12px;border:0;background:#2a4334;color:var(--fg);cursor:pointer}
+#settings p{margin:0;color:var(--muted);font-size:.85rem}
+@media (prefers-reduced-motion:reduce){#go{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1 id="title"><b>Finding your stop…</b></h1>
+    <button id="gear" aria-expanded="false" aria-controls="settings">Settings</button>
+  </header>
+
+  <div class="pickers">
+    <select id="route" aria-label="Line"><option>Loading lines…</option></select>
+    <select id="dir" aria-label="Direction"></select>
+  </div>
+
+  <button id="go" type="button"><span>HURRY?</span><small id="goSub">Tap to check the next train</small></button>
+
+  <section id="verdict" data-k="" aria-live="polite">
+    <div class="word" id="word">One sec</div>
+    <div class="sub" id="why">Finding the closest stop and live MBTA predictions.</div>
+    <div class="stats" id="stats" hidden>
+      <div class="stat"><div class="n" id="sMin">–</div><div class="l">min to train</div></div>
+      <div class="stat"><div class="n" id="sMph">–</div><div class="l">mph needed</div></div>
+      <div class="stat"><div class="n" id="sPace">–</div><div class="l">min / mile</div></div>
+    </div>
+  </section>
+
+  <section id="list"></section>
+
+  <section id="settings" hidden>
+    <label for="walk">Your normal walking speed (mph) <input id="walk" type="number" step="0.1" min="2" max="5" inputmode="decimal"></label>
+    <label for="brisk">Fastest you'll speed-walk (mph) <input id="brisk" type="number" step="0.1" min="3" max="6" inputmode="decimal"></label>
+    <label for="jog">Fastest you'll run (mph) <input id="jog" type="number" step="0.1" min="4" max="12" inputmode="decimal"></label>
+    <label for="buf">Entrance to platform (seconds) <input id="buf" type="number" step="5" min="0" max="300" inputmode="numeric"></label>
+    <label for="detour">Street detour factor <input id="detour" type="number" step="0.05" min="1" max="2" inputmode="decimal"></label>
+    <p>Distance is the real walking route to the station's nearest street entrance. If the route service doesn't answer within a second, it falls back to a straight line times the detour factor.</p>
+    <button type="button" id="saveHome">Save where I am now as home</button>
+    <p id="homeNote"></p>
+    <button type="button" id="clearHome">Forget saved home</button>
+    <button type="button" id="reloadLines">Reload station list from the MBTA</button>
+  </section>
+
+  <div id="meta">
+    Live data: <a href="https://www.mbta.com/developers/v3-api" target="_blank" rel="noopener">MBTA V3 API</a>
+    (<a href="https://api-v3.mbta.com/docs/swagger/index.html" target="_blank" rel="noopener">endpoint docs</a>).
+    Walking routes: <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener">FOSSGIS OSRM</a>, map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (<a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">fix the map</a>).
+    The deadline is each train's predicted <i>departure</i> from your stop. "Inbound" means the direction heading toward downtown from that stop.
+    <span id="stamp"></span>
+  </div>
+</main>
+
+<script>
+(() => {
+  const API = "https://api-v3.mbta.com";
+  const DOWNTOWN = {lat:42.35639, lon:-71.0624}; // Park Street, used only to decide which way is "inbound"
+  const DEFAULTS = {walk:3.0, brisk:4.0, jog:6.5, buf:45, detour:1.3};
+  const $ = id => document.getElementById(id);
+
+  const store = {
+    get(k){ try{ return JSON.parse(localStorage.getItem("gh."+k)); }catch{ return null; } },
+    set(k,v){ try{ localStorage.setItem("gh."+k, JSON.stringify(v)); }catch{} },
+    del(k){ try{ localStorage.removeItem("gh."+k); }catch{} },
+  };
+  const cfg = Object.assign({}, DEFAULTS, store.get("cfg") || {});
+  for (const k of Object.keys(DEFAULTS)) {
+    const el = $(k); el.value = cfg[k];
+    el.addEventListener("change", () => { const v = parseFloat(el.value); if (isFinite(v)) { cfg[k] = v; store.set("cfg", cfg); if (last) render(last); } });
+  }
+
+  const miles = (a, b) => {
+    const R = 3958.8, r = x => x*Math.PI/180;
+    const dLat = r(b.lat-a.lat), dLon = r(b.lon-a.lon);
+    const h = Math.sin(dLat/2)**2 + Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dLon/2)**2;
+    return 2*R*Math.asin(Math.sqrt(h));
+  };
+
+  async function getJSON(path, ms = 3500){
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms);
+    try {
+      const r = await fetch(API + path, {headers:{accept:"application/vnd.api+json"}, signal:ctl.signal});
+      if (!r.ok) throw new Error("MBTA API answered " + r.status);
+      return await r.json();
+    } finally { clearTimeout(t); }
+  }
+
+  // ---- Lines and stations (cached for a week; stations rarely change) ----
+  const NET_VERSION = 1;
+  async function loadNetwork(force){
+    const c = store.get("net");
+    if (!force && c && c.v === NET_VERSION && Date.now() - c.at < 7*864e5) return c;
+    const routes = (await getJSON("/routes?filter[type]=0,1", 5000)).data;
+    const lists = await Promise.all(routes.map(r =>
+      getJSON("/stops?filter[route]=" + r.id + "&filter[direction_id]=0&fields[stop]=name,latitude,longitude", 5000)));
+    const net = {v:NET_VERSION, at:Date.now(), routes: routes.map((r, i) => ({
+      id:r.id, name:r.attributes.long_name, color:"#" + r.attributes.color,
+      dirNames:r.attributes.direction_names, dests:r.attributes.direction_destinations,
+      // stops in direction-0 travel order
+      stops: lists[i].data.map(s => ({id:s.id, name:s.attributes.name, lat:s.attributes.latitude, lon:s.attributes.longitude})),
+    }))};
+    store.set("net", net);
+    return net;
+  }
+  // Which direction_id heads toward downtown from stop i? Compare the neighbours on either side.
+  // A combined "Green Line (all branches)" choice, built from the branch routes already loaded.
+  function addGreenAll(n){
+    const br = n.routes.filter(r => r.id.startsWith("Green-"));
+    if (br.length < 2 || n.routes.some(r => r.id === "Green")) return n;
+    const seen = new Set(), stops = [];
+    for (const r of br) for (const st of r.stops) if (!seen.has(st.id)) { seen.add(st.id); stops.push(st); }
+    const all = {id:"Green", name:"Green Line (all branches)", color:br[0].color, branches:br, stops};
+    n.routes.splice(n.routes.indexOf(br[0]), 0, all);
+    return n;
+  }
+  // Where a stop sits on a real (single-branch) route, for direction and destination labels.
+  const branchesAt = (route, stop) => route.branches ? route.branches.filter(b => b.stops.some(x => x.id === stop.id)) : [route];
+  function destsFor(route, stop){
+    return [0,1].map(d => [...new Set(branchesAt(route, stop).map(b => b.dests[d]))].join(" / "));
+  }
+  function inboundDir(route, i){
+    if (route.branches) { const stop = route.stops[i], b = branchesAt(route, stop)[0]; return inboundDir(b, b.stops.findIndex(x => x.id === stop.id)); }
+    const s = route.stops, d = x => miles(x, DOWNTOWN);
+    const prev = s[i-1] || s[i], next = s[i+1] || s[i];
+    return d(next) < d(prev) ? 0 : 1;
+  }
+  function closestOn(route, pos){
+    let best = null;
+    route.stops.forEach((s, i) => { const d = miles(pos, s); if (!best || d < best.d) best = {stop:s, i, d}; });
+    return best;
+  }
+  const entranceCache = store.get("entrances") || {};
+  async function entrancesFor(stop){
+    if (entranceCache[stop.id]) return entranceCache[stop.id];
+    try {
+      const j = await getJSON("/stops/" + stop.id + "?include=child_stops", 2500);
+      const doors = (j.included || []).filter(c => c.attributes.location_type === 2)
+        .map(c => ({name:c.attributes.name, lat:c.attributes.latitude, lon:c.attributes.longitude}));
+      entranceCache[stop.id] = doors.length ? doors : [{name:stop.name, lat:stop.lat, lon:stop.lon}];
+      store.set("entrances", entranceCache);
+    } catch { return [{name:stop.name, lat:stop.lat, lon:stop.lon}]; }
+    return entranceCache[stop.id];
+  }
+
+  // ---- Location: a fix passed in the URL (HTTP Shortcuts), then browser GPS when the page is on https ----
+  let fix = null, fixErr = null, urlFix = null;
+  { const q = new URLSearchParams(location.search), la = parseFloat(q.get("lat")), lo = parseFloat(q.get("lon"));
+    if (isFinite(la) && isFinite(lo)) urlFix = {lat:la, lon:lo, acc:30, t:Date.now(), fromShortcut:true}; }
+  const toFix = p => ({lat:p.coords.latitude, lon:p.coords.longitude, acc:p.coords.accuracy, t:Date.now()});
+  const geoErr = e => e.code === 1 ? "Location permission is off for this page." : "Couldn't get a location fix.";
+  const geoOK = !!navigator.geolocation && window.isSecureContext;
+  // On http there's no browser GPS, so the shortcut's fix is the live one. On https, fresh GPS wins on every refresh.
+  if (!geoOK && urlFix) fix = urlFix;
+  if (geoOK) navigator.geolocation.watchPosition(p => { fix = toFix(p); fixErr = null; }, e => { fixErr = geoErr(e); }, {enableHighAccuracy:true, maximumAge:10000});
+  function getPosition(maxWait = 2500){
+    if (fix && Date.now() - fix.t < 15000) return Promise.resolve(fix);
+    return new Promise(resolve => {
+      const give = () => {
+        if (fix && Date.now() - fix.t < 120000) return resolve(fix);
+        if (urlFix) return resolve(urlFix);
+        const home = store.get("home");
+        if (home) return resolve(Object.assign({fromHome:true}, home));
+        resolve({err: fixErr || "No location: run the shortcut, or save a home spot in Settings."});
+      };
+      if (!geoOK) return give();
+      const timer = setTimeout(give, maxWait);
+      navigator.geolocation.getCurrentPosition(
+        p => { clearTimeout(timer); fix = toFix(p); resolve(fix); },
+        e => { clearTimeout(timer); fixErr = geoErr(e); give(); },
+        {enableHighAccuracy:true, timeout:maxWait, maximumAge:15000});
+    });
+  }
+
+  // ---- Selection: defaults to the line with the closest stop, heading inbound, until you pick otherwise ----
+  let net = null, sel = {routeId:null, dir:null, manualRoute:false, manualDir:false};
+  const routeById = id => net.routes.find(r => r.id === id);
+  function fillPickers(){
+    $("route").replaceChildren(...net.routes.map(r => { const o = new Option(r.name, r.id); return o; }));
+  }
+  function choose(pos){
+    if (!sel.manualRoute) {
+      let best = null;
+      for (const r of net.routes) { const c = closestOn(r, pos); if (!best || c.d < best.d - 0.01) best = {r, d:c.d}; }
+      sel.routeId = best.r.id;
+    }
+    const route = routeById(sel.routeId), near = closestOn(route, pos);
+    const inb = inboundDir(route, near.i);
+    if (!sel.manualDir) sel.dir = inb;
+    $("route").value = sel.routeId;
+    const dests = destsFor(route, near.stop);
+    $("dir").replaceChildren(...[0,1].map(d => new Option((d === inb ? "Inbound" : "Outbound") + " → " + dests[d], d)));
+    $("dir").value = String(sel.dir);
+    document.documentElement.style.setProperty("--line", route.color);
+    document.documentElement.style.setProperty("--lineDark", shade(route.color));
+    return {route, near, dests, inbound: sel.dir === inb};
+  }
+  function shade(hex){ const n = parseInt(hex.slice(1), 16); const f = c => Math.round(c*0.68).toString(16).padStart(2,"0");
+    return "#" + f(n>>16) + f((n>>8)&255) + f(n&255); }
+  $("route").addEventListener("change", () => { sel.routeId = $("route").value; sel.manualRoute = true; sel.manualDir = false; check(); });
+  $("dir").addEventListener("change", () => { sel.dir = parseInt($("dir").value, 10); sel.manualDir = true; check(); });
+
+  // Real walking distance from the FOSSGIS OSRM foot router (https://routing.openstreetmap.de/about.html):
+  // max 1 request/second and light use, so reuse the last answer when you've barely moved. Falls back to straight line x detour.
+  let lastWalk = null, lastWalkAt = 0;
+  async function walkMiles(pos, door, straight){
+    const fallback = {mi: straight * cfg.detour, routed:false};
+    if (straight * 5280 < 250) return {mi: straight, routed:false};
+    if (lastWalk && lastWalk.door === door.name && miles(pos, lastWalk.pos) < 0.01) return lastWalk.res;
+    if (Date.now() - lastWalkAt < 1100) return lastWalk ? lastWalk.res : fallback;
+    lastWalkAt = Date.now();
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 1000);
+    try {
+      const url = "https://routing.openstreetmap.de/routed-foot/route/v1/foot/" + pos.lon.toFixed(6) + "," + pos.lat.toFixed(6) + ";" + door.lon.toFixed(6) + "," + door.lat.toFixed(6) + "?overview=false";
+      const j = await (await fetch(url, {signal:ctl.signal})).json();
+      if (j.code !== "Ok" || !j.routes?.length) return fallback;
+      const res = {mi: j.routes[0].distance / 1609.34, routed:true};
+      lastWalk = {door:door.name, pos:{lat:pos.lat, lon:pos.lon}, res};
+      return res;
+    } catch { return fallback; } finally { clearTimeout(t); }
+  }
+
+  async function getTrains(route, stop, dir, dests){
+    const ids = route.branches ? branchesAt(route, stop).map(b => b.id).join(",") : route.id;
+    const j = await getJSON("/predictions?filter[stop]=" + stop.id + "&filter[route]=" + ids + "&filter[direction_id]=" + dir + "&include=trip&sort=departure_time");
+    const trips = Object.fromEntries((j.included||[]).filter(x => x.type === "trip").map(t => [t.id, t.attributes]));
+    const now = Date.now();
+    return (j.data||[]).map(p => {
+      const a = p.attributes, trip = trips[p.relationships.trip?.data?.id] || {};
+      if (a.schedule_relationship === "CANCELLED" || a.schedule_relationship === "SKIPPED") return null;
+      const dep = a.departure_time ? Date.parse(a.departure_time) : null;
+      if (!dep) return null; // no departure time means the train ends here, so you can't board it
+      if (dep < now - 5000) return null;
+      const arr = a.arrival_time ? Date.parse(a.arrival_time) : dep;
+      const branch = route.branches ? (p.relationships.route?.data?.id || "").replace("Green-", "") + " · " : "";
+      return {arr, deadline:dep, headsign: branch + (trip.headsign || dests[dir]), status:a.status};
+    }).filter(Boolean).slice(0, 5);
+  }
+
+  function judge(train, distMi, now){
+    const secs = (train.deadline - now)/1000 - cfg.buf;
+    if (secs <= 0) return {k:"no", mph:Infinity};
+    const mph = distMi / (secs/3600);
+    return {k: mph <= cfg.walk ? "ok" : mph <= cfg.brisk ? "hurry" : mph <= cfg.jog ? "run" : "no", mph};
+  }
+  const WORD = {ok:"Just walk", hurry:"Hurry!", run:"Run!", no:"Won't make it"};
+  const PILL = {ok:"walk", hurry:"hurry", run:"run", no:"missed"};
+  const fmtMin = ms => { const m = ms/60000; return m < 1 ? "<1" : Math.floor(m).toString(); };
+  const fmtPace = mph => { if (!isFinite(mph) || mph <= 0) return "–"; const p = 60/mph; const m = Math.floor(p), s = Math.round((p-m)*60); return s===60 ? (m+1)+":00" : m+":"+String(s).padStart(2,"0"); };
+
+  let last = null;
+  function render(st){
+    last = st;
+    const now = Date.now(), {trains, dist, door, stop, posNote} = st;
+    const t = $("title"); t.replaceChildren();
+    const b = document.createElement("b"); b.textContent = stop.name; t.append(b, " · " + (st.inbound ? "inbound" : "outbound") +  " to " + st.dests[st.dir]);
+    $("list").replaceChildren();
+    if (!trains.length) {
+      $("verdict").dataset.k = "no"; $("word").textContent = "No trains";
+      $("why").textContent = "The MBTA isn't predicting any departures from " + stop.name + " this way right now.";
+      $("stats").hidden = true; stamp(st); return;
+    }
+    const judged = trains.map(tr => ({t:tr, j:judge(tr, dist, now)}));
+    const pick = judged.find(x => x.j.k !== "no") || judged[0];
+    $("verdict").dataset.k = pick.j.k;
+    $("word").textContent = WORD[pick.j.k];
+    const mins = fmtMin(pick.t.arr - now);
+    const calm = (pick.j.k === "hurry" || pick.j.k === "run") ? judged.find(x => x.j.k === "ok") : null;
+    $("why").textContent =
+      (pick.j.k === "no" ? "None of the next " + trains.length + " trains is reachable. " : (pick !== judged[0] ? "You'll miss the first one. Next catchable: " : "Next train: ")) +
+      pick.t.headsign + ", " + (pick.t.status || ("arrives in " + mins + " min")) + ". " +
+      (dist*5280 < 250 ? "You're basically there." : dist.toFixed(2) + " mi " + (st.routed ? "walk" : "(straight-line estimate)") + " to " + door.name.replace(/ - .*$/, "") + ".") +
+      (posNote ? " " + posNote : "") +
+      (calm ? " Or stroll and take the one in " + fmtMin(calm.t.arr - now) + " min." : "");
+    $("stats").hidden = false;
+    $("sMin").textContent = mins;
+    $("sMph").textContent = isFinite(pick.j.mph) ? pick.j.mph.toFixed(1) : "–";
+    $("sPace").textContent = fmtPace(pick.j.mph);
+    for (const {t:tr, j} of judged) {
+      const row = document.createElement("div"); row.className = "row";
+      const m = document.createElement("div"); m.className = "m"; m.textContent = fmtMin(tr.arr - now) + "′";
+      const h = document.createElement("div"); h.className = "h"; h.textContent = tr.headsign;
+      const s = document.createElement("span");
+      s.textContent = isFinite(j.mph) ? j.mph.toFixed(1) + " mph · " + fmtPace(j.mph) + "/mi" : "leaves before you could get there";
+      h.append(s);
+      const p = document.createElement("div"); p.className = "pill " + j.k; p.textContent = PILL[j.k];
+      row.append(m, h, p); $("list").append(row);
+    }
+    stamp(st);
+  }
+  const stamp = st => { $("stamp").textContent = "Updated " + new Date(st.at).toLocaleTimeString([], {hour:"numeric", minute:"2-digit", second:"2-digit"}) + "."; };
+
+  let busy = false;
+  async function check(){
+    if (busy) return; busy = true;
+    $("go").classList.add("busy"); $("goSub").textContent = "Checking…";
+    try {
+      const [pos, n] = await Promise.all([getPosition(), net ? net : loadNetwork().then(x => { net = addGreenAll(x); fillPickers(); return x; })]);
+      if (pos.err) { showError(pos.err); return; }
+      const {route, near, dests, inbound} = choose(pos);
+      const [trains, doors] = await Promise.all([getTrains(route, near.stop, sel.dir, dests), entrancesFor(near.stop)]);
+      let door = doors[0], dd = Infinity;
+      for (const e of doors) { const d = miles(pos, e); if (d < dd) { dd = d; door = e; } }
+      const walk = await walkMiles(pos, door, dd);
+      const posNote = pos.fromHome ? "(Using your saved home spot.)"
+        : pos.fromShortcut && Date.now() - pos.t > 30000 ? "(Position is from when you ran the shortcut. Run it again to update.)"
+        : pos.acc > 150 ? "(Location is rough, ±" + Math.round(pos.acc*3.28) + " ft.)" : "";
+      render({trains, route, dests, dir:sel.dir, inbound, stop:near.stop, door, dist: walk.mi, routed: walk.routed, posNote, at:Date.now()});
+      $("goSub").textContent = "Tap again to refresh";
+    } catch (e) {
+      showError((e.name === "AbortError" ? "The MBTA took too long to answer" : "Couldn't reach the MBTA: " + (e.message || e)) + ". Tap to try again.");
+    } finally {
+      busy = false; $("go").classList.remove("busy");
+    }
+  }
+  function showError(msg){
+    $("verdict").dataset.k = ""; $("word").textContent = "Hmm";
+    $("why").textContent = msg; $("stats").hidden = true; $("goSub").textContent = "Tap to try again";
+  }
+
+  $("go").addEventListener("click", check);
+  $("gear").addEventListener("click", () => { const s = $("settings"); s.hidden = !s.hidden; $("gear").setAttribute("aria-expanded", String(!s.hidden)); });
+  function homeNote(){
+    const h = store.get("home");
+    $("homeNote").textContent = h ? "Saved home: " + h.lat.toFixed(5) + ", " + h.lon.toFixed(5) + ". Used only when there's no other location." : "No home saved.";
+  }
+  $("saveHome").addEventListener("click", async () => {
+    const p = fix || (await getPosition());
+    if (!p || p.err || p.fromHome) { $("homeNote").textContent = "No live location to save. Open the page from the shortcut first."; return; }
+    store.set("home", {lat:p.lat, lon:p.lon}); homeNote();
+  });
+  $("clearHome").addEventListener("click", () => { store.del("home"); homeNote(); });
+  $("reloadLines").addEventListener("click", async () => { net = addGreenAll(await loadNetwork(true)); fillPickers(); check(); });
+  homeNote();
+
+  setInterval(() => { if (last) render(last); }, 1000);
+  setInterval(() => { if (last && document.visibilityState === "visible" && Date.now() - last.at > 15000) check(); }, 5000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") check(); });
+  if (navigator.wakeLock) navigator.wakeLock.request("screen").catch(() => {});
+  check();
+})();
+</script>
+</body>
+</html>
