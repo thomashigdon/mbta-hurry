@@ -49,6 +49,7 @@ header h1 b{color:var(--fg)}
 .word{font-family:var(--display);font-stretch:condensed;font-weight:800;font-size:clamp(2.6rem,13vw,4rem);line-height:1;text-transform:uppercase}
 [data-k=ok] .word{color:var(--ok)} [data-k=hurry] .word{color:var(--hurry)} [data-k=run] .word{color:var(--run)} [data-k=no] .word{color:var(--no)}
 .sub{color:var(--muted);margin-top:4px;font-size:1rem}
+.est{margin-top:12px;padding:8px 10px;border-radius:10px;border:2px dashed var(--hurry);color:var(--hurry);font-weight:600;font-size:.9rem}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
 .stat{min-width:0}
 .stat .n{font-family:var(--display);font-stretch:condensed;font-weight:700;font-size:2.1rem;line-height:1;font-variant-numeric:tabular-nums}
@@ -92,6 +93,7 @@ header h1 b{color:var(--fg)}
       <div class="stat"><div class="n" id="sMph">–</div><div class="l">mph needed</div></div>
       <div class="stat"><div class="n" id="sPace">–</div><div class="l">min / mile</div></div>
     </div>
+    <div class="est" id="est" hidden>No walking directions available. Using the straight-line distance × 1.3, so the pace is only a rough estimate.</div>
   </section>
 
   <section id="list"></section>
@@ -101,8 +103,7 @@ header h1 b{color:var(--fg)}
     <label for="brisk">Fastest you'll speed-walk (mph) <input id="brisk" type="number" step="0.1" min="3" max="6" inputmode="decimal"></label>
     <label for="jog">Fastest you'll run (mph) <input id="jog" type="number" step="0.1" min="4" max="12" inputmode="decimal"></label>
     <label for="buf">Entrance to platform (seconds) <input id="buf" type="number" step="5" min="0" max="300" inputmode="numeric"></label>
-    <label for="detour">Street detour factor <input id="detour" type="number" step="0.05" min="1" max="2" inputmode="decimal"></label>
-    <p>Distance is the real walking route to the station's nearest street entrance. If the route service doesn't answer within a second, it falls back to a straight line times the detour factor.</p>
+    <p>Distance is the real walking route to the station's nearest street entrance. If walking directions aren't available, the page uses the straight-line distance times 1.3 and says so.</p>
     <button type="button" id="saveHome">Save where I am now as home</button>
     <p id="homeNote"></p>
     <button type="button" id="clearHome">Forget saved home</button>
@@ -122,7 +123,8 @@ header h1 b{color:var(--fg)}
 (() => {
   const API = "https://api-v3.mbta.com";
   const DOWNTOWN = {lat:42.35639, lon:-71.0624}; // Park Street, used only to decide which way is "inbound"
-  const DEFAULTS = {walk:3.0, brisk:4.0, jog:6.5, buf:45, detour:1.3};
+  const DEFAULTS = {walk:3.0, brisk:4.0, jog:6.5, buf:45};
+  const DETOUR = 1.3; // straight line x this when no walking directions are available
   const $ = id => document.getElementById(id);
 
   const store = {
@@ -267,13 +269,14 @@ header h1 b{color:var(--fg)}
   $("dir").addEventListener("change", () => { sel.dir = parseInt($("dir").value, 10); sel.manualDir = true; check(); });
 
   // Real walking distance from the FOSSGIS OSRM foot router (https://routing.openstreetmap.de/about.html):
-  // max 1 request/second and light use, so reuse the last answer when you've barely moved. Falls back to straight line x detour.
+  // max 1 request/second and light use, so reuse the last answer when you've barely moved. Falls back to straight line x DETOUR.
   let lastWalk = null, lastWalkAt = 0;
   async function walkMiles(pos, door, straight){
-    const fallback = {mi: straight * cfg.detour, routed:false};
-    if (straight * 5280 < 250) return {mi: straight, routed:false};
+    const fallback = {mi: straight * DETOUR, routed:false};
+    if (straight * 5280 < 250) return {mi: straight, routed:true};
     if (lastWalk && lastWalk.door === door.name && miles(pos, lastWalk.pos) < 0.01) return lastWalk.res;
-    if (Date.now() - lastWalkAt < 1100) return lastWalk ? lastWalk.res : fallback;
+    const wait = 1100 - (Date.now() - lastWalkAt);
+    if (wait > 0) await new Promise(r => setTimeout(r, wait));
     lastWalkAt = Date.now();
     const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 1000);
     try {
@@ -324,7 +327,7 @@ header h1 b{color:var(--fg)}
     if (!trains.length) {
       $("verdict").dataset.k = "no"; $("word").textContent = "No trains";
       $("why").textContent = "The MBTA isn't predicting any departures from " + stop.name + " this way right now.";
-      $("stats").hidden = true; stamp(st); return;
+      $("stats").hidden = true; $("est").hidden = true; stamp(st); return;
     }
     const judged = trains.map(tr => ({t:tr, j:judge(tr, dist, now)}));
     const pick = judged.find(x => x.j.k !== "no") || judged[0];
@@ -335,13 +338,15 @@ header h1 b{color:var(--fg)}
     $("why").textContent =
       (pick.j.k === "no" ? "None of the next " + trains.length + " trains is reachable. " : (pick !== judged[0] ? "You'll miss the first one. Next catchable: " : "Next train: ")) +
       pick.t.headsign + ", " + (pick.t.status || ("arrives in " + mins + " min")) + ". " +
-      (dist*5280 < 250 ? "You're basically there." : dist.toFixed(2) + " mi " + (st.routed ? "walk" : "(straight-line estimate)") + " to " + door.name.replace(/ - .*$/, "") + ".") +
+      (dist*5280 < 250 ? "You're basically there." : dist.toFixed(2) + " mi " + (st.routed ? "walk" : "(estimated, no walking directions)") + " to " + door.name.replace(/ - .*$/, "") + ".") +
       (posNote ? " " + posNote : "") +
       (calm ? " Or stroll and take the one in " + fmtMin(calm.t.arr - now) + " min." : "");
     $("stats").hidden = false;
     $("sMin").textContent = mins;
-    $("sMph").textContent = isFinite(pick.j.mph) ? pick.j.mph.toFixed(1) : "–";
-    $("sPace").textContent = fmtPace(pick.j.mph);
+    const approx = st.routed ? "" : "≈";
+    $("sMph").textContent = isFinite(pick.j.mph) ? approx + pick.j.mph.toFixed(1) : "–";
+    $("sPace").textContent = (isFinite(pick.j.mph) ? approx : "") + fmtPace(pick.j.mph);
+    $("est").hidden = !!st.routed;
     for (const {t:tr, j} of judged) {
       const row = document.createElement("div"); row.className = "row";
       const m = document.createElement("div"); m.className = "m"; m.textContent = fmtMin(tr.arr - now) + "′";
@@ -381,7 +386,7 @@ header h1 b{color:var(--fg)}
   }
   function showError(msg){
     $("verdict").dataset.k = ""; $("word").textContent = "Hmm";
-    $("why").textContent = msg; $("stats").hidden = true; $("goSub").textContent = "Tap to try again";
+    $("why").textContent = msg; $("stats").hidden = true; $("est").hidden = true; $("goSub").textContent = "Tap to try again";
   }
 
   $("go").addEventListener("click", check);
