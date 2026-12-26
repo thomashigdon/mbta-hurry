@@ -33,8 +33,13 @@ header h1{font-family:var(--display);font-stretch:condensed;font-weight:700;font
 header h1 b{color:var(--fg)}
 #gear{background:none;border:0;color:var(--muted);font:inherit;font-size:.95rem;padding:6px 4px;cursor:pointer;flex:none}
 .pickers{display:grid;grid-template-columns:2fr 3fr;gap:8px}
-.pickers select{width:100%;min-width:0;font:inherit;font-weight:600;font-size:1rem;padding:10px 12px;border-radius:12px;border:1px solid var(--edge);background:var(--panel);color:var(--fg);appearance:none;-webkit-appearance:none}
-.pickers select:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
+.pickers select,#dir{width:100%;min-width:0;font:inherit;font-weight:600;font-size:1rem;padding:10px 12px;border-radius:12px;border:1px solid var(--edge);background:var(--panel);color:var(--fg);appearance:none;-webkit-appearance:none}
+.pickers select:focus-visible,#dir:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
+#dir{display:flex;align-items:center;gap:8px;text-align:left;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+#dir span:first-child{flex:none;color:var(--muted)}
+#dirText{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#dir:active{background:var(--edge)}
+main.switching #title,main.switching #verdict,main.switching #list{opacity:.35}
 #go{appearance:none;border:0;width:100%;min-height:13vh;border-radius:20px;background:var(--line);color:#fff;
   font-family:var(--display);font-stretch:condensed;font-weight:800;font-size:clamp(2rem,10vw,3.2rem);letter-spacing:.02em;line-height:.95;
   box-shadow:0 6px 0 var(--lineDark),0 10px 20px rgba(0,0,0,.4);cursor:pointer;transition:transform .06s,box-shadow .06s;
@@ -80,7 +85,7 @@ header h1 b{color:var(--fg)}
 
   <div class="pickers">
     <select id="route" aria-label="Line"><option>Loading lines…</option></select>
-    <select id="dir" aria-label="Direction"></select>
+    <button id="dir" type="button" disabled><span aria-hidden="true">⇄</span><span id="dirText">Direction</span></button>
   </div>
 
   <button id="go" type="button"><span>HURRY?</span><small id="goSub">Tap to check the next train</small></button>
@@ -257,16 +262,24 @@ header h1 b{color:var(--fg)}
     if (!sel.manualDir) sel.dir = inb;
     $("route").value = sel.routeId;
     const dests = destsFor(route, near.stop);
-    $("dir").replaceChildren(...[0,1].map(d => new Option((d === inb ? "Inbound" : "Outbound") + " → " + dests[d], d)));
-    $("dir").value = String(sel.dir);
+    dirLabels = [0,1].map(d => (d === inb ? "Inbound" : "Outbound") + " → " + dests[d]);
+    $("dir").disabled = false;
+    showDir();
     document.documentElement.style.setProperty("--line", route.color);
     document.documentElement.style.setProperty("--lineDark", shade(route.color));
-    return {route, near, dests, inbound: sel.dir === inb};
+    return {route, near, dests, dir: sel.dir, inbound: sel.dir === inb};
   }
+  let dirLabels = [];
+  function showDir(){
+    $("dirText").textContent = dirLabels[sel.dir];
+    $("dir").setAttribute("aria-label", dirLabels[sel.dir] + ". Tap to switch direction.");
+  }
+  // The old answer no longer applies: dim it, stop its countdown, and fetch the new one even if a check is already running.
+  function switched(){ last = null; document.querySelector("main").classList.add("switching"); recheck = busy; check(); }
   function shade(hex){ const n = parseInt(hex.slice(1), 16); const f = c => Math.round(c*0.68).toString(16).padStart(2,"0");
     return "#" + f(n>>16) + f((n>>8)&255) + f(n&255); }
-  $("route").addEventListener("change", () => { sel.routeId = $("route").value; sel.manualRoute = true; sel.manualDir = false; check(); });
-  $("dir").addEventListener("change", () => { sel.dir = parseInt($("dir").value, 10); sel.manualDir = true; check(); });
+  $("route").addEventListener("change", () => { sel.routeId = $("route").value; sel.manualRoute = true; sel.manualDir = false; $("dir").disabled = true; switched(); });
+  $("dir").addEventListener("click", () => { sel.dir = 1 - sel.dir; sel.manualDir = true; showDir(); switched(); });
 
   // Real walking distance from the FOSSGIS OSRM foot router (https://routing.openstreetmap.de/about.html):
   // max 1 request/second and light use, so reuse the last answer when you've barely moved. Falls back to straight line x DETOUR.
@@ -361,30 +374,35 @@ header h1 b{color:var(--fg)}
   }
   const stamp = st => { $("stamp").textContent = "Updated " + new Date(st.at).toLocaleTimeString([], {hour:"numeric", minute:"2-digit", second:"2-digit"}) + "."; };
 
-  let busy = false;
+  let busy = false, recheck = false; // recheck: line or direction changed mid-check, so drop that result and go again
   async function check(){
     if (busy) return; busy = true;
     $("go").classList.add("busy"); $("goSub").textContent = "Checking…";
     try {
       const [pos, n] = await Promise.all([getPosition(), net ? net : loadNetwork().then(x => { net = addGreenAll(x); fillPickers(); return x; })]);
       if (pos.err) { showError(pos.err); return; }
-      const {route, near, dests, inbound} = choose(pos);
-      const [trains, doors] = await Promise.all([getTrains(route, near.stop, sel.dir, dests), entrancesFor(near.stop)]);
+      const {route, near, dests, dir, inbound} = choose(pos);
+      recheck = false; // this check now uses the latest selection
+      const [trains, doors] = await Promise.all([getTrains(route, near.stop, dir, dests), entrancesFor(near.stop)]);
       let door = doors[0], dd = Infinity;
       for (const e of doors) { const d = miles(pos, e); if (d < dd) { dd = d; door = e; } }
       const walk = await walkMiles(pos, door, dd);
       const posNote = pos.fromHome ? "(Using your saved home spot.)"
         : pos.fromShortcut && Date.now() - pos.t > 30000 ? "(Position is from when you ran the shortcut. Run it again to update.)"
         : pos.acc > 150 ? "(Location is rough, ±" + Math.round(pos.acc*3.28) + " ft.)" : "";
-      render({trains, route, dests, dir:sel.dir, inbound, stop:near.stop, door, dist: walk.mi, routed: walk.routed, posNote, at:Date.now()});
+      if (recheck) return;
+      render({trains, route, dests, dir, inbound, stop:near.stop, door, dist: walk.mi, routed: walk.routed, posNote, at:Date.now()});
       $("goSub").textContent = "Tap again to refresh";
     } catch (e) {
-      showError((e.name === "AbortError" ? "The MBTA took too long to answer" : "Couldn't reach the MBTA: " + (e.message || e)) + ". Tap to try again.");
+      if (!recheck) showError((e.name === "AbortError" ? "The MBTA took too long to answer" : "Couldn't reach the MBTA: " + (e.message || e)) + ". Tap to try again.");
     } finally {
       busy = false; $("go").classList.remove("busy");
+      if (recheck) { recheck = false; check(); }
+      else document.querySelector("main").classList.remove("switching");
     }
   }
   function showError(msg){
+    if (!last) { $("title").textContent = "Hurry"; $("list").replaceChildren(); }
     $("verdict").dataset.k = ""; $("word").textContent = "Hmm";
     $("why").textContent = msg; $("stats").hidden = true; $("est").hidden = true; $("goSub").textContent = "Tap to try again";
   }
