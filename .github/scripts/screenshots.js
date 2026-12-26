@@ -16,6 +16,13 @@ const { chromium, devices } = require("playwright");
   await page.tap("#dir");
   await settled();
   await page.screenshot({ path: "shots/outbound.png" });
+  // Other verdicts: change the speeds you're able to go, then put them back.
+  const speeds = v => page.evaluate(v => { for (const id in v) { const e = document.getElementById(id); e.value = v[id]; e.dispatchEvent(new Event("change")); } }, v);
+  await speeds({ walk: 0.01, brisk: 99 });
+  await page.screenshot({ path: "shots/hurry.png" });
+  await speeds({ brisk: 0.01, jog: 0.01 });
+  await page.screenshot({ path: "shots/no.png" });
+  await speeds({ walk: 3, brisk: 4, jog: 6.5 });
   await page.tap("#gear");
   await page.locator("#settings").scrollIntoViewIfNeeded();
   await page.screenshot({ path: "shots/settings.png" });
