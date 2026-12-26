@@ -31,4 +31,10 @@ python3 -m http.server 8000
 
 Then open `http://localhost:8000/`. If the browser has no location to give, pass one in the URL, for example Harvard Square: `http://localhost:8000/?lat=42.3734&lon=-71.1189`.
 
-GitHub Pages serves the `main` branch at the domain in `CNAME`.
+## Publishing and previews
+
+GitHub Pages serves the `gh-pages` branch, which `.github/workflows/pages.yml` fills in. Don't edit that branch by hand.
+
+- A push to `main` updates [hurry.zz.gripe](https://hurry.zz.gripe).
+- A pull request gets its own copy at `hurry.zz.gripe/pr-preview/pr-N/`, linked in a comment, updated on every push and removed when the PR closes.
+- A pull request that changes the page also gets phone-sized screenshots, attached to its Screenshots workflow run.
