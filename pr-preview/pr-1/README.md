@@ -4,6 +4,10 @@ A one-page phone web app for the walk to the station: it shows when the next sub
 
 **Open it: [hurry.zz.gripe](https://hurry.zz.gripe)** and allow location access. To make it feel like an app, add it to your home screen.
 
+| Inbound | Outbound, one tap later | Settings |
+|---|---|---|
+| <img src="screenshots/inbound.png" width="250" alt="Harvard, inbound: Just walk, 4 minutes to the train"> | <img src="screenshots/outbound.png" width="250" alt="Harvard, outbound: the first train is missed, the next is in 7 minutes"> | <img src="screenshots/settings.png" width="250" alt="Settings: walking speeds, platform time and saved home"> |
+
 ## Using it
 
 - **Answer first.** The page checks as soon as it opens and gives one of four verdicts: *Just walk*, *Hurry!*, *Run!* or *Won't make it*, with the minutes to the train and the speed and pace you need. The following trains are listed underneath.
