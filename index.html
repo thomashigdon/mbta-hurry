@@ -97,8 +97,8 @@ main.switching #title,main.switching #verdict,main.switching #list{opacity:.35}
     <div class="sub" id="why">Finding the closest stop and live MBTA predictions.</div>
     <div class="stats" id="stats" hidden>
       <div class="stat"><div class="n" id="sMin">–</div><div class="l">min to train</div></div>
-      <div class="stat"><div class="n" id="sMph">–</div><div class="l">mph needed</div></div>
-      <div class="stat"><div class="n" id="sPace">–</div><div class="l">min / mile</div></div>
+      <div class="stat"><div class="n" id="sMph">–</div><div class="l" id="lMph">mph needed</div></div>
+      <div class="stat"><div class="n" id="sPace">–</div><div class="l" id="lPace">min / mile</div></div>
     </div>
     <div class="est" id="est" hidden>No walking directions available. Using the straight-line distance × 1.3, so the pace is only a rough estimate.</div>
   </section>
@@ -331,7 +331,8 @@ main.switching #title,main.switching #verdict,main.switching #list{opacity:.35}
     const secs = (train.deadline - now)/1000 - cfg.buf;
     if (secs <= 0) return {k:"no", mph:Infinity};
     const mph = distMi / (secs/3600);
-    return {k: mph <= cfg.walk ? "ok" : mph <= cfg.brisk ? "hurry" : mph <= cfg.jog ? "run" : "no", mph};
+    const need = distMi / cfg.walk * 3600; // seconds at your normal walking speed
+    return {spare: (secs - need)*1000, there: (need + cfg.buf)*1000, k: mph <= cfg.walk ? "ok" : mph <= cfg.brisk ? "hurry" : mph <= cfg.jog ? "run" : "no", mph};
   }
   const WORD = {ok:"Just walk", hurry:"Hurry!", run:"Run!", no:"Won't make it"};
   const PILL = {ok:"walk", hurry:"hurry", run:"run", no:"missed"};
@@ -365,15 +366,19 @@ main.switching #title,main.switching #verdict,main.switching #list{opacity:.35}
     $("stats").hidden = false;
     $("sMin").textContent = mins;
     const approx = st.routed ? "" : "≈";
-    $("sMph").textContent = isFinite(pick.j.mph) ? approx + pick.j.mph.toFixed(1) : "–";
-    $("sPace").textContent = (isFinite(pick.j.mph) ? approx : "") + fmtPace(pick.j.mph);
+    // Pace only matters when you have to rush; otherwise show how much time you have.
+    const easy = pick.j.k === "ok", known = isFinite(pick.j.mph);
+    $("lMph").textContent = easy ? "min to get there" : "mph needed";
+    $("lPace").textContent = easy ? "min to spare" : "min / mile";
+    $("sMph").textContent = easy ? approx + Math.ceil(pick.j.there/60000) : known ? approx + pick.j.mph.toFixed(1) : "–";
+    $("sPace").textContent = easy ? approx + fmtMin(pick.j.spare) : !known ? "–" : st.routed ? fmtPace(pick.j.mph) : approx + Math.round(60/pick.j.mph);
     $("est").hidden = !!st.routed;
     for (const {t:tr, j} of judged) {
       const row = document.createElement("div"); row.className = "row";
       const m = document.createElement("div"); m.className = "m"; m.textContent = fmtMin(tr.arr - now) + "′";
       const h = document.createElement("div"); h.className = "h"; h.textContent = tr.headsign;
       const s = document.createElement("span");
-      s.textContent = isFinite(j.mph) ? j.mph.toFixed(1) + " mph · " + fmtPace(j.mph) + "/mi" : "leaves before you could get there";
+      s.textContent = j.k === "ok" ? fmtMin(j.spare) + " min to spare" : isFinite(j.mph) ? j.mph.toFixed(1) + " mph · " + fmtPace(j.mph) + "/mi" : "leaves before you could get there";
       h.append(s);
       const p = document.createElement("div"); p.className = "pill " + j.k; p.textContent = PILL[j.k];
       row.append(m, h, p); $("list").append(row);
