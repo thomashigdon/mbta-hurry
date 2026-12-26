@@ -11,7 +11,7 @@ A one-page phone web app for the walk to the station: it shows when the next sub
 ## Using it
 
 - **Answer first.** The page checks as soon as it opens and gives one of four verdicts: *Just walk*, *Hurry!*, *Run!* or *Won't make it*, with the minutes to the train and the speed and pace you need. The following trains are listed underneath.
-- **Inbound / Outbound.** One tap on either button switches direction. It starts on inbound, meaning toward downtown from that stop.
+- **Inbound / Outbound.** One tap on the ⇄ button flips the direction. It starts on inbound, meaning toward downtown from that stop.
 - **Line.** It picks the line with the closest stop. Use the menu to choose another.
 - **HURRY?** Tap to refresh now. While the page is open it also refreshes by itself about every 15 seconds.
 - **Settings.** Set your walking, speed-walking and running speeds and the time from the entrance to the platform. You can also save a home spot to use when there is no other location.
