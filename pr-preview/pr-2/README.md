@@ -6,7 +6,7 @@ A one-page phone web app for the walk to the station: it shows when the next sub
 
 | Inbound | Outbound, one tap later | Settings |
 |---|---|---|
-| <img src="screenshots/inbound.png" width="250" alt="Harvard, inbound: Hurry, 2 minutes to the train"> | <img src="screenshots/outbound.png" width="250" alt="Harvard, outbound: Just walk, 5 minutes to the train"> | <img src="screenshots/settings.png" width="250" alt="Settings: walking speeds, platform time and saved home"> |
+| <img src="screenshots/inbound.png" width="250" alt="Harvard, inbound, with the next trains listed"> | <img src="screenshots/outbound.png" width="250" alt="Harvard, outbound, with the next trains listed"> | <img src="screenshots/settings.png" width="250" alt="Settings: walking speeds, platform time and saved home"> |
 
 ## Using it
 
