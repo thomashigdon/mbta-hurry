@@ -13,7 +13,7 @@ const { chromium, devices } = require("playwright");
   await page.goto("http://localhost:8000/");
   await settled();
   await page.screenshot({ path: "shots/inbound.png" });
-  await page.tap("#dirOut");
+  await page.tap("#dir");
   await settled();
   await page.screenshot({ path: "shots/outbound.png" });
   await page.tap("#gear");

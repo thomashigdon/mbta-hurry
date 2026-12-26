@@ -32,14 +32,13 @@ header{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 header h1{font-family:var(--display);font-stretch:condensed;font-weight:700;font-size:1.05rem;letter-spacing:.06em;text-transform:uppercase;margin:0;color:var(--muted);min-width:0}
 header h1 b{color:var(--fg)}
 #gear{background:none;border:0;color:var(--muted);font:inherit;font-size:.95rem;padding:6px 4px;cursor:pointer;flex:none}
-.pickers{display:flex;flex-direction:column;gap:8px}
-.pickers select{width:100%;min-width:0;font:inherit;font-weight:600;font-size:1rem;padding:10px 12px;border-radius:12px;border:1px solid var(--edge);background:var(--panel);color:var(--fg);appearance:none;-webkit-appearance:none}
-.pickers select:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
-#dir{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;border:1px solid var(--edge);background:var(--panel)}
-#dir button{min-width:0;min-height:52px;font:inherit;font-weight:700;font-size:1rem;line-height:1.2;padding:6px 8px;border:0;border-radius:10px;background:none;color:var(--muted);cursor:pointer;touch-action:manipulation}
-#dir button[aria-pressed=true]{background:var(--fg);color:var(--bg)}
-#dir button:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
-#dir small{display:block;font-weight:500;font-size:.78rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pickers{display:grid;grid-template-columns:2fr 3fr;gap:8px}
+.pickers select,#dir{width:100%;min-width:0;font:inherit;font-weight:600;font-size:1rem;padding:10px 12px;border-radius:12px;border:1px solid var(--edge);background:var(--panel);color:var(--fg);appearance:none;-webkit-appearance:none}
+.pickers select:focus-visible,#dir:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
+#dir{display:flex;align-items:center;gap:8px;text-align:left;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+#dir span:first-child{flex:none;color:var(--muted)}
+#dirText{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#dir:active{background:var(--edge)}
 main.switching #title,main.switching #verdict,main.switching #list{opacity:.35}
 #go{appearance:none;border:0;width:100%;min-height:13vh;border-radius:20px;background:var(--line);color:#fff;
   font-family:var(--display);font-stretch:condensed;font-weight:800;font-size:clamp(2rem,10vw,3.2rem);letter-spacing:.02em;line-height:.95;
@@ -86,10 +85,7 @@ main.switching #title,main.switching #verdict,main.switching #list{opacity:.35}
 
   <div class="pickers">
     <select id="route" aria-label="Line"><option>Loading lines…</option></select>
-    <div id="dir" role="group" aria-label="Direction">
-      <button type="button" id="dirIn" aria-pressed="true" disabled>Inbound<small>&nbsp;</small></button>
-      <button type="button" id="dirOut" aria-pressed="false" disabled>Outbound<small>&nbsp;</small></button>
-    </div>
+    <button id="dir" type="button" disabled><span aria-hidden="true">⇄</span><span id="dirText">Direction</span></button>
   </div>
 
   <button id="go" type="button"><span>HURRY?</span><small id="goSub">Tap to check the next train</small></button>
@@ -266,26 +262,24 @@ main.switching #title,main.switching #verdict,main.switching #list{opacity:.35}
     if (!sel.manualDir) sel.dir = inb;
     $("route").value = sel.routeId;
     const dests = destsFor(route, near.stop);
-    for (const [id, d] of [["dirIn", inb], ["dirOut", 1 - inb]]) {
-      const b = $(id); b.dataset.dir = d; b.disabled = false;
-      b.querySelector("small").textContent = "→ " + dests[d];
-    }
+    dirLabels = [0,1].map(d => (d === inb ? "Inbound" : "Outbound") + " → " + dests[d]);
+    $("dir").disabled = false;
     showDir();
     document.documentElement.style.setProperty("--line", route.color);
     document.documentElement.style.setProperty("--lineDark", shade(route.color));
     return {route, near, dests, dir: sel.dir, inbound: sel.dir === inb};
   }
-  function showDir(){ for (const id of ["dirIn","dirOut"]) $(id).setAttribute("aria-pressed", String(Number($(id).dataset.dir) === sel.dir)); }
+  let dirLabels = [];
+  function showDir(){
+    $("dirText").textContent = dirLabels[sel.dir];
+    $("dir").setAttribute("aria-label", dirLabels[sel.dir] + ". Tap to switch direction.");
+  }
   // The old answer no longer applies: dim it, stop its countdown, and fetch the new one even if a check is already running.
   function switched(){ last = null; document.querySelector("main").classList.add("switching"); recheck = busy; check(); }
   function shade(hex){ const n = parseInt(hex.slice(1), 16); const f = c => Math.round(c*0.68).toString(16).padStart(2,"0");
     return "#" + f(n>>16) + f((n>>8)&255) + f(n&255); }
-  $("route").addEventListener("change", () => { sel.routeId = $("route").value; sel.manualRoute = true; sel.manualDir = false; $("dirIn").disabled = $("dirOut").disabled = true; switched(); });
-  for (const id of ["dirIn","dirOut"]) $(id).addEventListener("click", () => {
-    const d = Number($(id).dataset.dir);
-    if (d === sel.dir) return;
-    sel.dir = d; sel.manualDir = true; showDir(); switched();
-  });
+  $("route").addEventListener("change", () => { sel.routeId = $("route").value; sel.manualRoute = true; sel.manualDir = false; $("dir").disabled = true; switched(); });
+  $("dir").addEventListener("click", () => { sel.dir = 1 - sel.dir; sel.manualDir = true; showDir(); switched(); });
 
   // Real walking distance from the FOSSGIS OSRM foot router (https://routing.openstreetmap.de/about.html):
   // max 1 request/second and light use, so reuse the last answer when you've barely moved. Falls back to straight line x DETOUR.
