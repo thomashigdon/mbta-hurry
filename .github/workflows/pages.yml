@@ -1,0 +1,51 @@
+# Publishes to the gh-pages branch, which GitHub Pages serves:
+#   push to main -> the site root
+#   pull request -> /pr-preview/pr-N/, removed when the PR closes
+name: Pages
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, reopened, synchronize, closed]
+permissions:
+  contents: write
+  pull-requests: write
+concurrency:
+  group: gh-pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    # Forks get a read-only token, so they can't publish.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    env:
+      PR: ${{ github.event.pull_request.number }}
+      ACTION: ${{ github.event.action }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: src}
+      - uses: actions/checkout@v4
+        with: {ref: gh-pages, path: site}
+      - name: Update gh-pages
+        run: |
+          copy() { rsync -a --exclude=.git --exclude=.github "$@"; }
+          if [ -z "$PR" ]; then
+            copy --delete --exclude=/pr-preview src/ site/
+          else
+            dir="site/pr-preview/pr-$PR"
+            rm -rf "$dir"
+            if [ "$ACTION" != closed ]; then mkdir -p "$dir"; copy --exclude=/CNAME src/ "$dir/"; fi
+          fi
+          cd site
+          git add -A
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qm "Publish ${PR:+PR #$PR ${ACTION} }${GITHUB_SHA::7}"
+          git push
+      - name: Link the preview on the PR
+        if: github.event_name == 'pull_request' && github.event.action != 'closed'
+        run: |
+          gh pr comment "$PR" -R "$GITHUB_REPOSITORY" --edit-last --create-if-none \
+            --body "Preview (ready about a minute after each push): https://$(cat src/CNAME)/pr-preview/pr-$PR/"
