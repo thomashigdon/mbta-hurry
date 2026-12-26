@@ -275,9 +275,11 @@ main.switching #title,main.switching #verdict,main.switching #list{opacity:.35}
   function showDir(){
     const {name, dest} = dirLabels[sel.dir], el = $("dirDest"), all = dest.split(" / ");
     $("dirName").textContent = name;
-    el.textContent = "to " + dest;
+    const cut = () => el.scrollWidth > el.clientWidth;
+    el.style.fontSize = ""; el.textContent = dest;
     // Several branches rarely fit; the heading lists them all.
-    if (all.length > 1 && el.scrollWidth > el.clientWidth) el.textContent = "to " + all[0] + " +" + (all.length - 1);
+    if (all.length > 1 && cut()) el.textContent = all[0] + " +" + (all.length - 1);
+    for (const rem of [.74, .7]) if (cut()) el.style.fontSize = rem + "rem";
     $("dir").setAttribute("aria-label", name + " to " + dest + ". Tap to switch direction.");
   }
   // The old answer no longer applies: dim it, stop its countdown, and fetch the new one even if a check is already running.
