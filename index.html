@@ -379,7 +379,7 @@ main.switching #title,main.switching #verdict,main.switching #list{opacity:.35}
       const m = document.createElement("div"); m.className = "m"; m.textContent = fmtMin(tr.arr - now) + "′";
       const h = document.createElement("div"); h.className = "h"; h.textContent = tr.headsign;
       const s = document.createElement("span");
-      s.textContent = j.k === "ok" ? fmtMin(j.spare) + " min to spare" : isFinite(j.mph) ? j.mph.toFixed(1) + " mph · " + fmtPace(j.mph) + "/mi" : "leaves before you could get there";
+      s.textContent = j.k === "ok" ? fmtMin(j.spare) + " min to spare" : isFinite(j.mph) ? j.mph.toFixed(1) + " mph · " + fmtPace(j.mph) + "/mi" : "too soon to catch";
       h.append(s);
       const p = document.createElement("div"); p.className = "pill " + j.k; p.textContent = PILL[j.k];
       row.append(m, h, p); $("list").append(row);
