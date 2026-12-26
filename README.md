@@ -6,11 +6,11 @@ A one-page phone web app for the walk to the station: it shows when the next sub
 
 | Inbound | Outbound, one tap later | Settings |
 |---|---|---|
-| <img src="screenshots/inbound.png" width="250" alt="Harvard, inbound: Hurry, 2 minutes to the train"> | <img src="screenshots/outbound.png" width="250" alt="Harvard, outbound: Just walk, 5 minutes to the train"> | <img src="screenshots/settings.png" width="250" alt="Settings: walking speeds, platform time and saved home"> |
+| <img src="screenshots/inbound.png" width="250" alt="Harvard, inbound, with the next trains listed"> | <img src="screenshots/outbound.png" width="250" alt="Harvard, outbound, with the next trains listed"> | <img src="screenshots/settings.png" width="250" alt="Settings: walking speeds, platform time and saved home"> |
 
 ## Using it
 
-- **Answer first.** The page checks as soon as it opens and gives one of four verdicts: *Just walk*, *Hurry!*, *Run!* or *Won't make it*, with the minutes to the train and the speed and pace you need. The following trains are listed underneath.
+- **Answer first.** The page checks as soon as it opens and gives one of four verdicts: *Just walk*, *Hurry!*, *Run!* or *Won't make it*, with the minutes to the train and the walking distance. *Just walk* adds the minutes you have to spare, *Hurry!* and *Run!* add the speed and pace you need, and *Won't make it* adds only the speed it would take. The following trains are listed underneath.
 - **Inbound / Outbound.** One tap on the ⇄ button flips the direction. It starts on inbound, meaning toward downtown from that stop.
 - **Line.** It picks the line with the closest stop. Use the menu to choose another.
 - **HURRY?** Tap to refresh now. While the page is open it also refreshes by itself about every 15 seconds.
